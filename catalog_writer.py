@@ -116,7 +116,7 @@ def _is_formula_like_text(value: str) -> bool:
     if value[0] in "\t\r\n":
         return True
     stripped = value.lstrip(" \t\r\n")
-    return bool(stripped) and stripped[0] in "=+-@"
+    return bool(stripped) and stripped[0] in "=+-@＝＋－＠"
 
 
 def _excel_safe_value(ws, value):
@@ -133,7 +133,7 @@ def _csv_safe_value(value):
     """CSV を表計算ソフトで開く際の数式注入を防ぐ。数値は変更しない。"""
     if isinstance(value, str) and _is_formula_like_text(value):
         # CSV の引用符だけでは数式実行を防げないため、先頭にアポストロフィを付ける。
-        return "'" + value
+        return "\t" + value
     return value
 
 
@@ -204,7 +204,7 @@ def write_csv(path: str, header, rows) -> int:
     if os.path.exists(path):
         raise FileExistsError(f"既存ファイルは上書きしません: {path}")
     with open(path, "w", encoding=CSV_ENCODING, newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, quoting=csv.QUOTE_ALL)
         writer.writerow(list(header))
         for row in rows:
             writer.writerow([_csv_safe_value(value) for value in row])
