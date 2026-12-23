@@ -113,9 +113,9 @@ def _is_formula_like_text(value: str) -> bool:
     if not value:
         return False
     # 先頭の制御文字も、表計算ソフトでの解釈差を考慮して保護する。
-    if value[0] in "\\t\\r\\n":
+    if value[0] in "\t\r\n":
         return True
-    stripped = value.lstrip(" \\t\\r\\n")
+    stripped = value.lstrip(" \t\r\n")
     return bool(stripped) and stripped[0] in "=+-@"
 
 
