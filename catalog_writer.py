@@ -108,6 +108,35 @@ def unique_output_paths(out_dir: str, base_name: str, with_csv: bool = False) ->
 # ---------------------------------------------------------------------------
 
 
+def _is_formula_like_text(value: str) -> bool:
+    """Excel が数式として解釈する可能性がある文字列か判定する。"""
+    if not value:
+        return False
+    # 先頭の制御文字も、表計算ソフトでの解釈差を考慮して保護する。
+    if value[0] in "\t\r\n":
+        return True
+    stripped = value.lstrip(" \t\r\n")
+    return bool(stripped) and stripped[0] in "=+-@＝＋－＠"
+
+
+def _excel_safe_value(ws, value):
+    """外部由来の文字列を、Excel の数式ではなく文字列セルとして出力する。"""
+    if isinstance(value, str) and _is_formula_like_text(value):
+        cell = WriteOnlyCell(ws, value=value)
+        # WriteOnlyCell は '=' で始まる値を formula と判定するため、明示的に文字列へ戻す。
+        cell.data_type = "s"
+        return cell
+    return value
+
+
+def _csv_safe_value(value):
+    """CSV を表計算ソフトで開く際の数式注入を防ぐ。数値は変更しない。"""
+    if isinstance(value, str) and _is_formula_like_text(value):
+        # CSV の引用符だけでは数式実行を防げないため、先頭にタブ文字を付ける。
+        return "\t" + value
+    return value
+
+
 def _header_cells(ws, titles):
     """見出しセル（太字・白抜き・中央揃え）を作る。"""
     cells = []
@@ -129,20 +158,16 @@ def _write_sheet(wb, title: str, header, rows) -> int:
 
     number_columns = _NUMBER_COLUMNS.get(title, ())
     ws.append(_header_cells(ws, header))
-    if number_columns:
-        for row in rows:
-            out = []
-            for i, value in enumerate(row):
-                if i in number_columns and isinstance(value, (int, float)):
-                    cell = WriteOnlyCell(ws, value=value)
-                    cell.number_format = "#,##0"
-                    out.append(cell)
-                else:
-                    out.append(value)
-            ws.append(out)
-    else:
-        for row in rows:
-            ws.append(list(row))
+    for row in rows:
+        out = []
+        for i, value in enumerate(row):
+            if i in number_columns and isinstance(value, (int, float)):
+                cell = WriteOnlyCell(ws, value=value)
+                cell.number_format = "#,##0"
+                out.append(cell)
+            else:
+                out.append(_excel_safe_value(ws, value))
+        ws.append(out)
 
     last_row = len(rows) + 1
     last_col = get_column_letter(len(header))
@@ -179,10 +204,10 @@ def write_csv(path: str, header, rows) -> int:
     if os.path.exists(path):
         raise FileExistsError(f"既存ファイルは上書きしません: {path}")
     with open(path, "w", encoding=CSV_ENCODING, newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, quoting=csv.QUOTE_ALL)
         writer.writerow(list(header))
         for row in rows:
-            writer.writerow(list(row))
+            writer.writerow([_csv_safe_value(value) for value in row])
     return len(rows) + 1
 
 

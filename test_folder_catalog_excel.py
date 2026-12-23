@@ -419,6 +419,53 @@ class TestWriting(TreeFixture):
         self.assertIn("最深ファイル.docx", names)
         self.assertIn("データ ファイル.xlsx", names)
 
+    def test_excel_formula_like_values_are_strings(self):
+        payloads = (
+            "=1+1", "+1+1", "-1+1", "@SUM(1,1)", "  =1+1", "\t=1+1",
+            "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)",
+        )
+        for index, value in enumerate(payloads, start=1):
+            self.result.file_rows.append(
+                (9000 + index, value, 1, "安全性テスト", value, ".txt", 1,
+                 "2026-12-23 00:00:00", "2026-12-23 00:00:00")
+            )
+
+        info = self._write()
+        from openpyxl import load_workbook
+
+        wb = load_workbook(info["xlsx"], data_only=False)
+        ws = wb[catalog_writer.SHEET_LIST]
+        found = {}
+        for row in ws.iter_rows(min_row=2):
+            for cell in (row[1], row[4]):
+                if cell.value in payloads:
+                    found[cell.value] = cell.data_type
+        self.assertEqual(set(found), set(payloads))
+        self.assertTrue(all(data_type == "s" for data_type in found.values()))
+
+    def test_csv_formula_like_values_are_prefixed(self):
+        payloads = (
+            "=1+1", "+1+1", "-1+1", "@SUM(1,1)", "  =1+1", "\t=1+1",
+            "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)",
+        )
+        for index, value in enumerate(payloads, start=1):
+            self.result.file_rows.append(
+                (9100 + index, value, 1, "安全性テスト", value, ".txt", 1,
+                 "2026-12-23 00:00:00", "2026-12-23 00:00:00")
+            )
+
+        info = self._write(with_csv=True)
+        import csv
+
+        path = info["csv"][catalog_writer.SHEET_LIST]
+        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+            rows = list(csv.reader(fh))
+        exported = {row[1] for row in rows[1:]} | {row[4] for row in rows[1:]}
+        self.assertTrue(all("\t" + value in exported for value in payloads))
+        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+            raw_csv = fh.read()
+        self.assertIn('"\t=1+1"', raw_csv)  # Excel 向けにタブを引用符の内側へ入れる
+
     def test_csv_off_by_default(self):
         info = self._write()
         self.assertEqual(info["csv"], {})
