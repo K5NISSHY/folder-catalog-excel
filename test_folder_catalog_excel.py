@@ -420,7 +420,10 @@ class TestWriting(TreeFixture):
         self.assertIn("データ ファイル.xlsx", names)
 
     def test_excel_formula_like_values_are_strings(self):
-        payloads = ("=1+1", "+1+1", "-1+1", "@SUM(1,1)", "  =1+1", "\t=1+1", "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)")
+        payloads = (
+            "=1+1", "+1+1", "-1+1", "@SUM(1,1)", "  =1+1", "\t=1+1",
+            "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)",
+        )
         for index, value in enumerate(payloads, start=1):
             self.result.file_rows.append(
                 (9000 + index, value, 1, "安全性テスト", value, ".txt", 1,
