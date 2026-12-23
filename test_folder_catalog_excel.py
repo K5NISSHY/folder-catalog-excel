@@ -444,7 +444,10 @@ class TestWriting(TreeFixture):
         self.assertTrue(all(data_type == "s" for data_type in found.values()))
 
     def test_csv_formula_like_values_are_prefixed(self):
-        payloads = ("=1+1", "+1+1", "-1+1", "@SUM(1,1)", "  =1+1", "\t=1+1", "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)")
+        payloads = (
+            "=1+1", "+1+1", "-1+1", "@SUM(1,1)", "  =1+1", "\t=1+1",
+            "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)",
+        )
         for index, value in enumerate(payloads, start=1):
             self.result.file_rows.append(
                 (9100 + index, value, 1, "安全性テスト", value, ".txt", 1,
@@ -459,6 +462,9 @@ class TestWriting(TreeFixture):
             rows = list(csv.reader(fh))
         exported = {row[1] for row in rows[1:]} | {row[4] for row in rows[1:]}
         self.assertTrue(all("\t" + value in exported for value in payloads))
+        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+            raw_csv = fh.read()
+        self.assertIn('"\t=1+1"', raw_csv)  # Excel 向けにタブを引用符の内側へ入れる
 
     def test_csv_off_by_default(self):
         info = self._write()
