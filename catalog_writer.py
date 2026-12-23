@@ -132,7 +132,7 @@ def _excel_safe_value(ws, value):
 def _csv_safe_value(value):
     """CSV を表計算ソフトで開く際の数式注入を防ぐ。数値は変更しない。"""
     if isinstance(value, str) and _is_formula_like_text(value):
-        # CSV の引用符だけでは数式実行を防げないため、先頭にアポストロフィを付ける。
+        # CSV の引用符だけでは数式実行を防げないため、先頭にタブ文字を付ける。
         return "\t" + value
     return value
 
